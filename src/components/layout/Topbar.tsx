@@ -2,11 +2,11 @@ import React from 'react';
 import {
   AlertTriangle,
   Cloud,
-  CloudOff,
   Globe,
   Menu,
   Plus,
   RefreshCw,
+  Save,
   Search,
   WifiOff,
 } from 'lucide-react';
@@ -56,7 +56,9 @@ export const Topbar: React.FC<TopbarProps> = ({
       return (
         <>
           <WifiOff className="h-3.5 w-3.5 text-amber-400" />
-          <span className="text-amber-300">{t(lang, 'أوفلاين', 'Offline')}</span>
+          <span className="text-amber-300">
+            {t(lang, 'أوفلاين — محفوظ محلياً', 'Offline — saved locally')}
+          </span>
         </>
       );
     }
@@ -70,8 +72,8 @@ export const Topbar: React.FC<TopbarProps> = ({
     }
     return (
       <>
-        <CloudOff className="h-3.5 w-3.5 text-slate-400" />
-        <span>{t(lang, 'محلي', 'Local')}</span>
+        <Save className="h-3.5 w-3.5 text-emerald-400" />
+        <span className="text-emerald-300">{t(lang, 'حفظ تلقائي', 'Auto-saved')}</span>
       </>
     );
   };
@@ -110,7 +112,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         <div className="flex items-center gap-2">
           <button
             onClick={onGoSettings}
-            title={t(lang, 'حالة المزامنة التلقائية', 'Auto-Sync Status')}
+            title={t(lang, 'الحفظ المحلي التلقائي وحالة المزامنة السحابية', 'Local auto-save and cloud sync status')}
             className="hidden items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-2.5 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 sm:flex"
           >
             {renderSyncBadge()}
