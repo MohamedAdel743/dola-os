@@ -31,10 +31,13 @@ git push -u origin main
    - `VITE_SUPABASE_ANON_KEY`
 3. اضغط **Deploy** — ستحصل على رابط HTTPS دائم يعمل على كل الأجهزة!
 
-## 3) تفعيل حسابك والمزامنة التلقائية (مجاني للأبد)
-1. أنشئ مشروعاً مجانياً على [supabase.com](https://supabase.com).
-2. نفّذ ملف `supabase/schema.sql` في **SQL Editor** مرة واحدة (يفعّل RLS + Realtime Sync).
-3. افتح **الحساب والمزامنة** داخل DOLA OS، سجّل حسابك، وتأكد من تفعيل **Auto-Sync**.
+## 3) تفعيل المزامنة التلقائية بأسهل طريقة (Vercel + PIN — بدون Supabase ولا SQL!)
+1. جوه مشروعك على **Vercel** ← افتح تاب **Storage** ← اضغط **Create Database** ← اختار **Upstash Redis** (مجاني).
+2. ادخل **Settings → Environment Variables** ← أضف المتغير `DOLA_SYNC_PIN` بقيمة باسورد خاص بيك.
+3. اعمل **Redeploy** مرة واحدة — افتح رابطك من أي جهاز، ادخل **الحساب والمزامنة**، اكتب نفس الـ PIN واضغط **ربط وتفعيل تلقائياً**.
+4. بياناتك بتشتغل **أوفلاين بالكامل بدون نت**، وأول ما يرجع النت بتتزامن تلقائياً!
+
+*(طريقة Supabase الاختيارية لا تزال متاحة داخل تبويب `Supabase (اختياري)` في صفحة الإعدادات مع ملف `supabase/schema.sql`).*
 
 ## 4) تشغيل/بناء تطبيق الديسكتوب (Windows `.exe`)
 ملفات `electron/main.cjs` و `electron/preload.cjs` و `electron-builder.json` جاهزة!

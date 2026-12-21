@@ -646,6 +646,7 @@ export function createInitialState(): DolaStoreState {
     items: INITIAL_ITEMS,
     roadmaps: INITIAL_ROADMAPS,
     sync: {
+      provider: 'vercel',
       enabled: false,
       autoSync: true,
       supabaseUrl: '',

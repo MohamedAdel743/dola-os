@@ -15,6 +15,12 @@ import {
   signOutCloud,
   subscribeToCloudState,
 } from '../services/supabaseSync';
+import {
+  getSavedVercelPin,
+  pullStateFromVercel,
+  pushStateToVercel,
+  saveVercelPin,
+} from '../services/vercelSync';
 import type {
   AccentTheme,
   DolaStoreState,
@@ -87,6 +93,7 @@ function loadState(): DolaStoreState {
       ...parsed,
       sync: {
         ...parsed.sync,
+        provider: parsed.sync?.provider ?? 'vercel',
         enabled: parsed.sync?.enabled ?? false,
         autoSync: parsed.sync?.autoSync ?? true,
         supabaseUrl: parsed.sync?.supabaseUrl ?? '',
@@ -179,7 +186,11 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const current = latestStateRef.current;
     setSyncStatus('syncing');
     setSyncError(null);
-    const res = await pushStateToCloud(current.sync, current);
+    const res =
+      current.sync.provider === 'vercel'
+        ? await pushStateToVercel(getSavedVercelPin(), current)
+        : await pushStateToCloud(current.sync, current);
+
     if (res.ok && res.syncedAt) {
       lastPushedUpdatedAtRef.current = current.updatedAt;
       setSyncStatus('synced');
@@ -208,10 +219,17 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const current = latestStateRef.current;
     setSyncStatus('syncing');
     setSyncError(null);
-    const res = await pullStateFromCloud(current.sync);
+    const res =
+      current.sync.provider === 'vercel'
+        ? await pullStateFromVercel(getSavedVercelPin())
+        : await pullStateFromCloud(current.sync);
+
     if (res.ok && res.state) {
       applyRemoteSnapshot(res.state, false);
       notify(res.message, 'success');
+    } else if (res.ok && !res.state) {
+      setSyncStatus('synced');
+      notify(res.message, 'info');
     } else {
       setSyncStatus('error');
       setSyncError(res.message);
@@ -220,7 +238,11 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [applyRemoteSnapshot, notify]);
 
   const signOutFromCloud = useCallback(async () => {
-    await signOutCloud(latestStateRef.current.sync);
+    if (latestStateRef.current.sync.provider === 'vercel') {
+      saveVercelPin('');
+    } else {
+      await signOutCloud(latestStateRef.current.sync);
+    }
     setState((prev) => ({
       ...prev,
       sync: { ...prev.sync, enabled: false, userEmail: undefined },
@@ -230,7 +252,7 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     notify(
       latestStateRef.current.language === 'en'
         ? 'Signed out from Cloud Sync (local data kept safe).'
-        : 'تم تسجيل الخروج من السحابة (بياناتك المحلية ما زالت محفوظة بأمان).',
+        : 'تم فصل المزامنة السحابية (بياناتك المحلية ما زالت محفوظة بأمان).',
       'info'
     );
   }, [notify]);
@@ -254,7 +276,11 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     pushTimerRef.current = window.setTimeout(async () => {
       const snap = latestStateRef.current;
-      const res = await pushStateToCloud(snap.sync, snap);
+      const res =
+        snap.sync.provider === 'vercel'
+          ? await pushStateToVercel(getSavedVercelPin(), snap)
+          : await pushStateToCloud(snap.sync, snap);
+
       if (res.ok && res.syncedAt) {
         lastPushedUpdatedAtRef.current = snap.updatedAt;
         setSyncStatus('synced');
@@ -276,9 +302,9 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return () => {
       if (pushTimerRef.current) window.clearTimeout(pushTimerRef.current);
     };
-  }, [state.updatedAt, state.sync.enabled, state.sync.autoSync]);
+  }, [state.updatedAt, state.sync.enabled, state.sync.autoSync, state.sync.provider]);
 
-  // 2) Initial AUTO-PULL + Realtime Cross-Device Subscription + Online/Focus Auto-Sync
+  // 2) Initial AUTO-PULL + Realtime (Supabase) + Online/Focus Auto-Sync
   useEffect(() => {
     if (!state.sync.enabled || !state.sync.autoSync) return;
 
@@ -290,8 +316,25 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSyncStatus('offline');
         return;
       }
-      const res = await pullStateFromCloud(latestStateRef.current.sync);
-      if (cancelled || !res.ok || !res.state) return;
+      const current = latestStateRef.current;
+      const res =
+        current.sync.provider === 'vercel'
+          ? await pullStateFromVercel(getSavedVercelPin())
+          : await pullStateFromCloud(current.sync);
+
+      if (cancelled || !res.ok) return;
+      if (!res.state) {
+        // Empty cloud store: upload current local data once automatically
+        const pushRes =
+          current.sync.provider === 'vercel'
+            ? await pushStateToVercel(getSavedVercelPin(), current)
+            : await pushStateToCloud(current.sync, current);
+        if (!cancelled && pushRes.ok) {
+          lastPushedUpdatedAtRef.current = current.updatedAt;
+          setSyncStatus('synced');
+        }
+        return;
+      }
 
       const remoteTs = new Date(res.state.updatedAt || res.updatedAt || 0).getTime();
       const localTs = new Date(latestStateRef.current.updatedAt || 0).getTime();
@@ -303,8 +346,14 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     };
 
-    const bootRealtime = async () => {
-      const user = await getCloudSessionUser(latestStateRef.current.sync);
+    const boot = async () => {
+      const current = latestStateRef.current;
+      if (current.sync.provider === 'vercel') {
+        if (!getSavedVercelPin()) return;
+        await checkAndPullIfNewer();
+        return;
+      }
+      const user = await getCloudSessionUser(current.sync);
       if (cancelled || !user) return;
       await checkAndPullIfNewer();
       if (cancelled) return;
@@ -321,14 +370,17 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     };
 
-    void bootRealtime();
+    void boot();
 
     const handleOnline = () => {
       setSyncStatus('syncing');
       void (async () => {
         const current = latestStateRef.current;
         if (current.updatedAt !== lastPushedUpdatedAtRef.current) {
-          const res = await pushStateToCloud(current.sync, current);
+          const res =
+            current.sync.provider === 'vercel'
+              ? await pushStateToVercel(getSavedVercelPin(), current)
+              : await pushStateToCloud(current.sync, current);
           if (res.ok && res.syncedAt) {
             lastPushedUpdatedAtRef.current = current.updatedAt;
             setSyncStatus('synced');
@@ -362,6 +414,7 @@ export const DolaProvider: React.FC<{ children: React.ReactNode }> = ({ children
       window.removeEventListener('focus', handleFocus);
     };
   }, [
+    state.sync.provider,
     state.sync.enabled,
     state.sync.autoSync,
     state.sync.supabaseUrl,

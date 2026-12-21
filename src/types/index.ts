@@ -110,7 +110,10 @@ export interface Roadmap {
   createdAt: string;
 }
 
+export type SyncProvider = 'vercel' | 'supabase';
+
 export interface SyncConfig {
+  provider: SyncProvider;
   enabled: boolean;
   autoSync: boolean;
   supabaseUrl: string;
