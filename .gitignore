@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Production builds
+dist/
+dist-desktop/
+release/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Mobile native builds (generated via Capacitor)
+android/
+ios/
+
+# Logs & OS files
+*.log
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
+Thumbs.db
